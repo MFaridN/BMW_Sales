@@ -80,7 +80,7 @@ def plot_bottom_growth(df, title, group_label):
 # STREAMLIT MAIN FUNCTION
 # ============================================================
 def show_growth_visualizations(df_final):
-    st.header("📈 Analisis Pertumbuhan Penjualan BMW (2010–2024)")
+    st.header("📈 Analisis Pertumbuhan Penjualan BMW")
 
     col1, col2, col3 = st.columns([2, 2, 2])
 

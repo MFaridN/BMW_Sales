@@ -5,7 +5,12 @@ from preprocessing.preprocess import preprocess_bmw
 from visualizations.trend_plots import plot_trend
 from visualizations.map_plot import plot_region_map
 from visualizations.growth_analysis import show_growth_visualizations
-
+from preprocessing.trend_processing import (
+    build_filter_options,
+    apply_trend_filters,
+    aggregate_trend,
+    compute_kpis
+)
 
 st.set_page_config(
     page_title="BMW Sales Analytics Dashboard",
@@ -59,13 +64,13 @@ tab_trend, tab_map, tab_growth = st.tabs(["Trend Penjualan", "Map Distribusi", "
 # Tab: Tren Penjualan
 # -------------------
 with tab_trend:
-    # Top horizontal filters
-    c1, c2, c3, c4 = st.columns([2.5, 2, 2, 2], gap="small")
+
+    # FILTER BAR (atas)
+    c1, c2, c3, c4 = st.columns([2.5,2,2,2], gap="small")
     with c1:
         trend_type = st.selectbox(
             "Pilih jenis tren",
-            ["Global", "Region", "Model", "Fuel Type", "Transmission", "Color", "Engine Size"],
-            index=0
+            ["Global", "Region", "Model", "Fuel Type", "Transmission", "Color", "Engine Size"]
         )
     with c2:
         chart_type = st.radio("Tipe Grafik", ["Line", "Bar"], horizontal=True)
@@ -76,95 +81,70 @@ with tab_trend:
         if st.button("Reset Filters"):
             st.rerun()
 
+    # ---------------------
+    # OPTIONS (diambil dari fungsi)
+    # ---------------------
+    opts = build_filter_options(df_final)
 
-    # Build filter widgets (one-row compact)
-    # Prepare options
-    regions = sorted(df_final['Region'].dropna().unique())
-    models = sorted(df_final['Model'].dropna().unique())
-    fuels = sorted(df_final['Fuel_Type'].dropna().unique())
-    transmissions = sorted(df_final['Transmission'].dropna().unique())
-    colors = sorted(df_final['Color'].dropna().unique())
-    engines = sorted(df_final['Engine_Category'].dropna().unique())
+    # Menentukan filter spesifik dinamika berdasarkan jenis trend
+    f1, _, _, _ = st.columns(4, gap="small")
 
-    f1, f2, f3, f4 = st.columns([2,2,2,2], gap="small")
-    # dynamic visible control
-    if trend_type == "Region":
-        with f1:
-            sel_regions = st.multiselect("Region", regions, default=regions)
-        # keep other filters full by default
-        sel_models = models; sel_fuels = fuels; sel_trans = transmissions; sel_colors = colors; sel_engines = engines
+    selections = {
+        "regions": opts["regions"],
+        "models": opts["models"],
+        "fuels": opts["fuels"],
+        "transmissions": opts["transmissions"],
+        "colors": opts["colors"],
+        "engines": opts["engines"]
+    }
 
-    elif trend_type == "Model":
-        with f1:
-            sel_models = st.multiselect("Model", models, default=models)
-        sel_regions = regions; sel_fuels = fuels; sel_trans = transmissions; sel_colors = colors; sel_engines = engines
+    with f1:
+        if trend_type == "Region":
+            selections["regions"] = st.multiselect("Region", opts["regions"], default=opts["regions"])
+        elif trend_type == "Model":
+            selections["models"] = st.multiselect("Model", opts["models"], default=opts["models"])
+        elif trend_type == "Fuel Type":
+            selections["fuels"] = st.multiselect("Fuel Type", opts["fuels"], default=opts["fuels"])
+        elif trend_type == "Transmission":
+            selections["transmissions"] = st.multiselect("Transmission", opts["transmissions"], default=opts["transmissions"])
+        elif trend_type == "Color":
+            selections["colors"] = st.multiselect("Color", opts["colors"], default=opts["colors"])
+        elif trend_type == "Engine Size":
+            selections["engines"] = st.multiselect("Engine Category", opts["engines"], default=opts["engines"])
 
-    elif trend_type == "Fuel Type":
-        with f1:
-            sel_fuels = st.multiselect("Fuel Type", fuels, default=fuels)
-        sel_regions = regions; sel_models = models; sel_trans = transmissions; sel_colors = colors; sel_engines = engines
+    # ---------------------
+    # APPLY FILTERS (fungsi)
+    # ---------------------
+    df_filtered = apply_trend_filters(df_final, trend_type, years_selected, selections)
 
-    elif trend_type == "Transmission":
-        with f1:
-            sel_trans = st.multiselect("Transmission", transmissions, default=transmissions)
-        sel_regions = regions; sel_models = models; sel_fuels = fuels; sel_colors = colors; sel_engines = engines
+    # ---------------------
+    # KPI (fungsi)
+    # ---------------------
+    kpi = compute_kpis(df_filtered)
+    k1, k2, k3, k4, k5 = st.columns(5, gap="small")
 
-    elif trend_type == "Color":
-        with f1:
-            sel_colors = st.multiselect("Color", colors, default=colors)
-        sel_regions = regions; sel_models = models; sel_fuels = fuels; sel_trans = transmissions; sel_engines = engines
+    k1.metric("Total Sales", f"{kpi['total_sales']:,}")
+    k2.metric("Top Region", kpi["top_region"])
+    k3.metric("Lowest Region", kpi["lowest_region"])
+    k4.metric("Top Model", kpi["top_model"])
+    k5.metric("Latest Year", kpi["latest_year"])
+    # ---------------------
+    # AGGREGATION (fungsi)
+    # ---------------------
+    df_plot, group_col = aggregate_trend(df_filtered, trend_type)
 
-    elif trend_type == "Engine Size":
-        with f1:
-            sel_engines = st.multiselect("Engine Category", engines, default=engines)
-        sel_regions = regions; sel_models = models; sel_fuels = fuels; sel_trans = transmissions; sel_colors = colors
+    # ---------------------
+    # VISUALIZE
+    # ---------------------
+    fig = plot_trend(
+        df_plot,
+        x="Year",
+        y="Sales_Volume",
+        color=group_col,
+        chart_type=chart_type
+    )
 
-    else:  # Global
-        sel_regions = regions; sel_models = models; sel_fuels = fuels; sel_trans = transmissions; sel_colors = colors; sel_engines = engines
-
-    # Year range filter applied
-    df_filtered = df_final[
-        (df_final["Year"] >= years_selected[0]) &
-        (df_final["Year"] <= years_selected[1]) &
-        (df_final['Region'].isin(sel_regions)) &
-        (df_final['Model'].isin(sel_models)) &
-        (df_final['Fuel_Type'].isin(sel_fuels)) &
-        (df_final['Transmission'].isin(sel_trans)) &
-        (df_final['Color'].isin(sel_colors)) &
-        (df_final['Engine_Category'].isin(sel_engines))
-    ].copy()
-
-    # KPIs row
-    k1, k2, k3, k4 = st.columns(4, gap="small")
-    total_sales = int(df_filtered["Sales_Volume"].sum())
-    top_region = df_filtered.groupby("Region")["Sales_Volume"].sum().idxmax() if not df_filtered.empty else "N/A"
-    top_model = df_filtered.groupby("Model")["Sales_Volume"].sum().idxmax() if not df_filtered.empty else "N/A"
-    latest_year = df_filtered["Year"].max() if not df_filtered.empty else "N/A"
-
-    k1.metric("Total Sales (selected)", f"{total_sales:,}")
-    k2.metric("Top Region", top_region)
-    k3.metric("Top Model", top_model)
-    k4.metric("Latest Year in Selection", latest_year)
-
-    # Prepare aggregation & plot
-    if trend_type == "Global":
-        df_plot = df_filtered.groupby("Year")["Sales_Volume"].sum().reset_index()
-        fig = plot_trend(df_plot, "Year", "Sales_Volume", chart_type=chart_type)
-
-    else:
-        col_map = {
-            "Region": "Region",
-            "Model": "Model",
-            "Fuel Type": "Fuel_Type",
-            "Transmission": "Transmission",
-            "Color": "Color",
-            "Engine Size": "Engine_Category"
-        }
-        group_col = col_map[trend_type]
-        df_plot = df_filtered.groupby(["Year", group_col])["Sales_Volume"].sum().reset_index()
-        fig = plot_trend(df_plot, "Year", "Sales_Volume", color=group_col, chart_type=chart_type)
-
-    st.plotly_chart(fig, use_container_width=True, theme="streamlit")
+    st.plotly_chart(fig, use_container_width=True)
 
 # -------------------
 # Tab: Map Distribusi

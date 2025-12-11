@@ -45,7 +45,7 @@ st.markdown(
 
 # Header
 st.markdown('<div class="big-title">BMW Sales Analytics Dashboard</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-title">Interactive exploration — Trends & Distribution (Dark Theme)</div>', unsafe_allow_html=True)
+# st.markdown('<div class="sub-title">Interactive exploration — Trends & Distribution (Dark Theme)</div>', unsafe_allow_html=True)
 
 # Load & preprocess
 df = load_csv("Dataset/BMW sales data (2010-2024).csv")

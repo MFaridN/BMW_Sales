@@ -9,7 +9,8 @@ from preprocessing.trend_processing import (
     build_filter_options,
     apply_trend_filters,
     aggregate_trend,
-    compute_kpis
+    compute_kpis,
+    compute_region_extremes
 )
 
 st.set_page_config(
@@ -150,55 +151,122 @@ with tab_trend:
 # Tab: Map Distribusi
 # -------------------
 with tab_map:
-    # Top bar for map filters
-    m1, m2, m3 = st.columns([2.5, 2.5, 1], gap="small")
+
+    # =========================
+    # FILTER BAR
+    # =========================
+    m1, m2, m3 = st.columns([2.5, 2, 1.5], gap="small")
+
     with m1:
-        map_year = st.selectbox("Pilih Tahun", sorted(df_final["Year"].unique()), index=len(sorted(df_final["Year"].unique()))-1)
+        map_year = st.selectbox(
+            "Pilih Tahun",
+            sorted(df_final["Year"].unique()),
+            index=len(sorted(df_final["Year"].unique())) - 1
+        )
+
     with m2:
-        map_type = st.selectbox("Pilih Jenis Map", ["Model", "Fuel Type", "Transmission", "Color", "Engine Size"])
+        map_mode = st.radio(
+            "Tampilkan Region",
+            ["Tertinggi", "Terendah"],
+            horizontal=True
+        )
+
     with m3:
-        if st.button("Refresh Map"):
+        if st.button("Refresh"):
             st.rerun()
 
+    # =========================
+    # DATA FILTER TAHUN
+    # =========================
+    df_year = df_final[df_final["Year"] == map_year]
 
-    # Map aggregation (only year + map_type)
-    map_column_dict = {
-        "Model": "Model",
-        "Fuel Type": "Fuel_Type",
-        "Transmission": "Transmission",
-        "Color": "Color",
-        "Engine Size": "Engine_Category"
-    }
-    map_column = map_column_dict[map_type]
-
-    df_map = df_final[df_final["Year"] == map_year]
-    df_region = (
-        df_map.groupby(["Region_Map", map_column])
-        .agg(Sales_Volume=("Sales_Volume", "sum"))
+    # =========================
+    # TOTAL SALES PER REGION
+    # =========================
+    df_region_total = (
+        df_year.groupby("Region_Map")["Sales_Volume"]
+        .sum()
         .reset_index()
     )
 
-    # Cari kategori tertinggi per region
-    df_top = (
-        df_region.sort_values(["Region_Map", "Sales_Volume"], ascending=[True, False])
-        .groupby("Region_Map")
-        .first()
-        .reset_index()[["Region_Map", map_column]]
+    if df_region_total.empty:
+        st.warning("Tidak ada data pada tahun tersebut.")
+        st.stop()
+
+    # =========================
+    # AMBIL REGION TARGET
+    # =========================
+    if map_mode == "Tertinggi":
+        target_row = df_region_total.loc[
+            df_region_total["Sales_Volume"].idxmax()
+        ]
+    else:
+        target_row = df_region_total.loc[
+            df_region_total["Sales_Volume"].idxmin()
+        ]
+
+    region_name = target_row["Region_Map"]
+    region_sales = int(target_row["Sales_Volume"])
+
+    # =========================
+    # DATA MAP (1 REGION SAJA)
+    # =========================
+    df_map = df_region_total[
+        df_region_total["Region_Map"] == region_name
+    ]
+
+    # =========================
+    # TAMPILKAN MAP
+    # =========================
+    st.subheader(
+        f"Peta Region dengan Total Sales {map_mode} "
+        f"Tahun {map_year}"
     )
 
-    df_top = df_top.rename(columns={map_column: "Top_Category"})
-
-    # Gabungkan dengan df_region agregat per region total saja
-    df_region_total = (
-        df_region.groupby("Region_Map")["Sales_Volume"].sum().reset_index()
+    fig_map = plot_region_map(
+        df_map,
+        highlight_region=region_name,
+        low_mode=(map_mode == "Terendah")
     )
 
-    df_region_final = df_region_total.merge(df_top, on="Region_Map", how="left")
+    st.plotly_chart(fig_map, use_container_width=True)
 
-    st.subheader(f"Peta Distribusi Penjualan BMW Tahun {map_year} Berdasarkan {map_type}")
-    fig_map = plot_region_map(df_region_final, map_type)
-    st.plotly_chart(fig_map, use_container_width=True, theme="streamlit")
+    # =========================
+    # HITUNG INSIGHT DETAIL
+    # =========================
+    df_region_detail = df_year[df_year["Region_Map"] == region_name]
 
+    top_model = (
+        df_region_detail.groupby("Model")["Sales_Volume"]
+        .sum()
+        .idxmax()
+    )
+
+    top_fuel = (
+        df_region_detail.groupby("Fuel_Type")["Sales_Volume"]
+        .sum()
+        .idxmax()
+    )
+
+    top_trans = (
+        df_region_detail.groupby("Transmission")["Sales_Volume"]
+        .sum()
+        .idxmax()
+    )
+
+    # =========================
+    # DESKRIPSI TEKS
+    # =========================
+    st.markdown(f"""
+    ### Ringkasan Distribusi Penjualan
+
+    **Region:** {region_name}  
+    **Total Sales:** {region_sales:,} unit  
+
+    **Model Dominan:** {top_model}  
+    **Fuel Type Dominan:** {top_fuel}  
+    **Transmission Dominan:** {top_trans}  
+    """)
 
 with tab_growth:
     show_growth_visualizations(df_final)

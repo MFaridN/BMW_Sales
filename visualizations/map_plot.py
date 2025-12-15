@@ -57,77 +57,67 @@ REGION_TO_COUNTRIES = {
     ]
 }
 
-def plot_region_map(df, map_type):
+def plot_region_map(df, highlight_region=None, low_mode=False):
+
     rows = []
 
-    # Expand region → list of countries
     for _, r in df.iterrows():
         region = r["Region_Map"]
         total_sales = r["Sales_Volume"]
-        top_category = r["Top_Category"]
 
         countries = REGION_TO_COUNTRIES.get(region, [])
         if not countries:
             continue
 
-        sales_per_country = total_sales / len(countries)
-
         for c in countries:
             rows.append({
-                "country": c,
                 "Region_Map": region,
-                "Sales_Volume": total_sales,        # tampilkan total region, bukan dibagi
-                "Sales_Per_Country": sales_per_country,
-                "Top_Category": top_category
+                "country": c,
+                "Sales_Volume": total_sales,
+                "Highlight": region == highlight_region
             })
 
-    if len(rows) == 0:
+    if not rows:
         return px.choropleth(title="No data to display")
 
     df_expanded = pd.DataFrame(rows)
+
+    color_scale = "Reds" if low_mode else "Blues"
 
     fig = px.choropleth(
         df_expanded,
         locations="country",
         locationmode="country names",
-        color="Sales_Per_Country",
-        hover_name="country",
+        color="Sales_Volume",                    
+        hover_name="Region_Map",
         custom_data=[
             "country",
-            "Region_Map",
-            "Sales_Volume",
-            "Top_Category"
+            "Sales_Volume"
         ],
-        color_continuous_scale="Blues",
-        labels={"Sales_Per_Country": "Sales (Distributed)"},
-        title=f"Peta Distribusi Penjualan BMW Berdasarkan {map_type}"
+        color_continuous_scale=color_scale,
+        labels={"Sales_Volume": "Total Sales Region"},
     )
 
-    hover_lines = [
-        "<b>%{customdata[0]}</b>",               # Country
-        "Region: %{customdata[1]}",              # Region
-        "Total Region Sales: %{customdata[2]:,.0f}",   # Total region
-        f"Top {map_type}: %{{customdata[3]}}"    # Top category
-    ]
-
     fig.update_traces(
-        hovertemplate="<br>".join(hover_lines)
+        hovertemplate=(
+            "<b>%{hovertext}</b><br>"
+            "Country: %{customdata[0]}<br>"
+            "Total Region Sales: %{customdata[1]:,.0f} unit"
+        )
     )
 
     fig.update_geos(
         showcountries=True,
         showcoastlines=True,
         projection_type="natural earth",
-        # lataxis_showgrid=True,
-        # lonaxis_showgrid=True
     )
 
     fig.update_layout(
-        margin=dict(l=0, r=0, t=40, b=0),
-        height=560,
+        margin=dict(l=0, r=0, t=30, b=0),
+        height=540,
         template="plotly_dark",
         coloraxis_colorbar=dict(
-            title="Sales",
+            title="Total Sales",
             thickness=12
         )
     )

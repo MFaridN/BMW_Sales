@@ -72,3 +72,27 @@ def compute_kpis(df_filtered):
         "latest_year": df_filtered["Year"].max() if not df_filtered.empty else "N/A"
     }
 
+def compute_region_extremes(df_year):
+    region_sales = (
+        df_year.groupby("Region")["Sales_Volume"]
+        .sum()
+        .reset_index()
+    )
+
+    top_region = region_sales.loc[region_sales["Sales_Volume"].idxmax()]
+    low_region = region_sales.loc[region_sales["Sales_Volume"].idxmin()]
+
+    def extract_details(region_name):
+        df_r = df_year[df_year["Region"] == region_name]
+        return {
+            "region": region_name,
+            "total_sales": int(df_r["Sales_Volume"].sum()),
+            "top_model": df_r.groupby("Model")["Sales_Volume"].sum().idxmax(),
+            "top_fuel": df_r.groupby("Fuel_Type")["Sales_Volume"].sum().idxmax(),
+            "top_trans": df_r.groupby("Transmission")["Sales_Volume"].sum().idxmax(),
+        }
+
+    return {
+        "top": extract_details(top_region["Region"]),
+        "low": extract_details(low_region["Region"])
+    }

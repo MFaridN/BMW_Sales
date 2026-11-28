@@ -2,10 +2,8 @@ import plotly.express as px
 import pandas as pd
 import streamlit as st
 
-# ============================================================
 # Function: Hitung Growth (%)
 # Growth = (sales_akhir - sales_awal) / sales_awal * 100
-# ============================================================
 def calculate_growth(df, group_col, year_start, year_end):
     df_start = (
         df[df["Year"] == year_start]
@@ -32,9 +30,7 @@ def calculate_growth(df, group_col, year_start, year_end):
     return df_growth
 
 
-# ============================================================
 # Function: Generate bar chart (positive)
-# ============================================================
 def plot_top_growth(df, title, group_label):
     fig = px.bar(
         df,

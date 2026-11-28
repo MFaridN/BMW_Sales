@@ -110,12 +110,27 @@ def plot_region_map(df, highlight_region=None, low_mode=False):
         showcountries=True,
         showcoastlines=True,
         projection_type="natural earth",
+
+        countrycolor="#3D4552",
+        coastlinecolor="#3D4552",
+        landcolor="#E6F1FC",
+        showland=True,
+        bgcolor="rgba(0,0,0,0)",
+        showocean=False,         
+        showlakes=False,
+
     )
 
     fig.update_layout(
         margin=dict(l=0, r=0, t=30, b=0),
         height=540,
         template="plotly_dark",
+
+        paper_bgcolor="rgba(0,0,0,0)", 
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#d1d5db"),
+
+        # template="plotly_white",
         coloraxis_colorbar=dict(
             title="Total Sales",
             thickness=12
